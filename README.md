@@ -1,0 +1,90 @@
+# Protocolo Flux · Flux Protocol
+
+[Português](#português) · [English](#english)
+
+## Português
+
+O **Protocolo Flux** reúne Flux Binary, Flux Xhttp e Flux Dnstt em um menu para servidores Linux. Os três executáveis são estáticos e estão disponíveis para x86_64 (x86-64-v2) e arm64.
+
+### Instalação e atualização
+
+Em um terminal **root** com systemd, Bash, curl, OpenSSL, tar, flock, awk, coreutils e certificados CA, execute
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fluxvpnx/flux-protocol/refs/heads/main/install.sh | bash
+```
+
+Escolha português, inglês ou espanhol. Sem terminal, use `FLUX_LANGUAGE=pt bash` após o pipe ou mantenha o idioma salvo. O instalador verifica os SHA-256, faz backup, importa portas, chaves e configurações anteriores e reinicia os serviços que estavam ativos. O serviço independente `slowdns.service` fica intacto. Proteja o diretório de backup impresso na instalação. Ele pode conter chaves privadas.
+
+Abra `flux-protocol-menu` ou `flux-protocol`. O menu e os serviços precisam de DNS e HTTPS de saída para `api.ipify.org` e `protocol-auth.projectflux.com.br/authorize`.
+
+| Opção | Configuração |
+|---|---|
+| 1 · Flux Binary | Abra uma porta TCP. Ative DTunnel BHTTP ou proxy SSH se necessário. Os padrões são status HTTP `Flux` e SSH local 22. |
+| 2 · Flux Xhttp | Escolha HTTP ou HTTPS e, opcionalmente, DTunnel XHTTP. O SSH local usa a porta 22 por padrão. |
+| 3 · Flux Dnstt | Informe a porta UDP (53), o SSH local (22) e o domínio NS delegado. Enter aceita o padrão ou o domínio salvo. Copie a chave pública inteira. O submenu oferece reinício, logs, CPU, RAM, FDs e troca de chaves. |
+| 4–7 | Controle o Flux Core, veja as conexões ativas e as informações de instalação ou altere o idioma. |
+
+O Core usa contas locais do Linux. Libere somente as portas necessárias no firewall. Para DTunnel, verifique o dispositivo TUN, o encaminhamento IPv4 e o NAT. O instalador gera um certificado autoassinado local para HTTPS se não existir um par. Para usar um certificado confiável, instale `cert.pem` e `key.pem` em `/etc/flux-protocol` e reinicie o Core.
+
+Para DNS público, delegue a zona do túnel a um servidor de nomes que aponte para a VPS e disponibilize UDP 53. Para testar outra porta, use um cliente com suporte a porta personalizada. Confirme a porta real do SSH. Se regenerar as chaves, atualize os clientes.
+
+### Exemplos de CLI
+
+Ajuste as portas e substitua o domínio de exemplo antes de executar.
+
+```bash
+flux-protocol-menu help
+flux-protocol-menu version
+flux-protocol-menu start
+flux-protocol-menu open-binary 8081 --no-dtunnel --ssh-proxy --status Flux --proxy-port 22
+flux-protocol-menu open-port 8080 http --no-dtunnel
+flux-protocol-menu open-port 8443 https --dtunnel --proxy-port 22
+flux-protocol-menu connections
+flux-protocol-menu status
+flux-protocol-menu close-port 8080
+flux-protocol-menu restart
+flux-protocol-menu stop
+flux-protocol-menu dnstt start --udp-port 53 --ssh-port 22 --domain ns.example.com
+flux-protocol-menu dnstt pubkey
+flux-protocol-menu dnstt status
+flux-protocol-menu dnstt logs
+flux-protocol-menu dnstt restart
+flux-protocol-menu dnstt stop
+```
+
+### Serviços e arquivos
+
+| Componente | Caminho |
+|---|---|
+| flux-protocol.service | `/opt/flux-protocol/flux-protocol` |
+| flux-dnstt.service | `/opt/flux-protocol/flux-dnstt` |
+| Menu | `/opt/flux-protocol/menu` |
+| Portas e configuração DNS | `/etc/flux-protocol/ports.json`, `/etc/flux-protocol/dnstt.env` |
+| Chave pública | `/opt/flux-protocol/dnstt-server.pub` |
+| Chave privada, nunca compartilhe | `/opt/flux-protocol/dnstt-server.key` |
+
+## English
+
+**Flux Protocol** combines Flux Binary, Flux Xhttp and Flux Dnstt in a single Linux server menu. Static executables are provided for x86_64 (x86-64-v2) and arm64.
+
+### Install or update
+
+Run as **root** on Linux with systemd, Bash, curl, OpenSSL, tar, flock, awk, coreutils and a current CA bundle.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fluxvpnx/flux-protocol/refs/heads/main/install.sh | bash
+```
+
+Select English, Portuguese or Spanish. For unattended setup, pipe to `FLUX_LANGUAGE=en bash`. The installer verifies SHA-256 checksums, backs up the existing installation, imports legacy ports, settings and keys, and restarts previously active services. It leaves the separate `slowdns.service` untouched. Protect the printed backup location because it may contain private keys.
+
+Run `flux-protocol-menu` or `flux-protocol`. The menu and daemons require outbound DNS and HTTPS to `api.ipify.org` and `protocol-auth.projectflux.com.br/authorize`.
+
+1. **Flux Binary** opens a TCP port with optional DTunnel BHTTP and SSH proxy support. The default HTTP status text is `Flux`. Local SSH defaults to 22.
+2. **Flux Xhttp** opens an HTTP or HTTPS port with optional DTunnel XHTTP. Local SSH defaults to 22.
+3. **Flux Dnstt** prompts for UDP port (53), local SSH port (22) and a delegated NS domain. Press Enter for defaults or the saved domain. Copy the full public key. The submenu provides service controls, CPU, RAM, file descriptors, logs and key rotation. Update clients after rotating keys.
+4. **Options 4–7** control Flux Core, display active connections and installation details, and select the language.
+
+See the [CLI examples](#exemplos-de-cli) and [file locations](#serviços-e-arquivos) above. Replace example domains and ports before use. For public DNS, delegate the tunnel zone to a nameserver pointing at the VPS and provide UDP 53. Custom ports require compatible clients or forwarding. Verify the local SSH port. Never share `dnstt-server.key`.
+
+Core uses local Linux accounts. Allow the required ports in your firewall. Check TUN, IPv4 forwarding and NAT for DTunnel. The installer generates a local self-signed HTTPS certificate when no certificate pair exists. To use a trusted certificate, replace `/etc/flux-protocol/cert.pem` and `/etc/flux-protocol/key.pem`, then restart Core.
