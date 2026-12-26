@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Protocolo Flux / Flux Protocol
+# flux
 set -Eeuo pipefail
 umask 077
 
@@ -9,7 +9,7 @@ etc=/etc/flux-protocol
 units=/etc/systemd/system
 bin=/usr/local/bin
 lang=pt
-for file in "$etc/menu-language" /etc/ztun/menu-language /etc/flux-dnstt/menu-language; do
+for file in "$etc/menu-language" /etc/ztun/menu-language; do
     if [[ -r $file ]]; then
         read -r lang < "$file" || :
         case "$lang" in pt|en|es) break ;; *) lang=pt ;; esac
@@ -20,10 +20,9 @@ fail() { msg "$@" >&2; exit 1; }
 if [[ -n ${FLUX_LANGUAGE:-} ]]; then
     case "$FLUX_LANGUAGE" in pt|en|es) lang=$FLUX_LANGUAGE ;; *) echo 'FLUX_LANGUAGE=pt | en | es' >&2; exit 1 ;; esac
 elif { exec 3<>/dev/tty; } 2>/dev/null; then
-    echo 'Protocolo Flux / Flux Protocol' >&3
-    echo '[1] Português   [2] English   [3] Español' >&3
+    printf '%s\n' 'Idioma / Language' '  [1] Português' '  [2] English' '  [3] Español' >&3
     while true; do
-        printf ' [%s] › ' "$lang" >&3
+        printf '%s [%s] › ' "$(msg 'Escolha (Enter: manter)' 'Choose (Enter: keep)' 'Elija (Enter: conservar)')" "$lang" >&3
         read -r choice <&3 || break
         case "$choice" in 1|pt) lang=pt ;; 2|en) lang=en ;; 3|es) lang=es ;; '') ;; *) continue ;; esac
         break
@@ -49,7 +48,7 @@ trap 'rm -rf -- "$work"' EXIT
 fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 --max-time 180 "$base/$1?v=$digest" -o "$work/$1"; }
 msg "Protocolo Flux · baixando e verificando $arch" "Flux Protocol · downloading and verifying $arch" "Protocolo Flux · descargando y verificando $arch"
 # The release build pins the exact six binary entries in their original order.
-digest='92451daa4f1e95ac4b335ed53ad0eaa5b41e48eb0a34ea2628a808ee5ba67ca4'
+digest='5367ced3ff2716d094d13ebe4cc2275c1229ef6f3c9b4c30a5d01954ea53f207'
 fetch SHA256SUMS.txt
 [[ $(head -n 6 "$work/SHA256SUMS.txt" | sha256sum | cut -d' ' -f1) == "$digest" ]] ||
     fail 'Versões divergentes. Tente novamente.' 'Version mismatch. Please retry.' 'Versiones diferentes. Inténtelo de nuevo.'
@@ -61,7 +60,7 @@ for name in flux-protocol flux-dnstt menu; do
         fail "SHA-256 incorreto para $file." "SHA-256 mismatch for $file." "SHA-256 incorrecto para $file."
 done
 
-# Save all paths we change. Leave the legacy trees intact for recovery.
+# Save all paths we change. Include legacy ztun paths in the backup.
 declare -A active enabled
 for svc in ztun flux-protocol flux-dnstt; do
     active[$svc]=0; enabled[$svc]=0
@@ -69,21 +68,20 @@ for svc in ztun flux-protocol flux-dnstt; do
     if systemctl is-enabled --quiet "$svc.service" 2>/dev/null; then enabled[$svc]=1; fi
 done
 paths=("$opt" "$etc" "$units/flux-protocol.service" "$units/flux-protocol.service.d"
-       "$units/flux-dnstt.service" "$bin/flux-protocol-menu" "$bin/flux-protocol")
+       "$units/flux-dnstt.service" "$bin/flux")
+if [[ -e $bin/flux && ! -L $bin/flux ]]; then
+    fail "$bin/flux já existe e não é um link." "$bin/flux already exists and is not a symlink." "$bin/flux ya existe y no es un enlace."
+fi
 old=()
-for path in /opt/ztun /etc/ztun /opt/flux-dnstt /etc/flux-dnstt "$units/ztun.service" "$units/ztun.service.d"; do
-    if [[ -e $path ]]; then old+=("$path"); fi
+for path in /opt/ztun /etc/ztun "$units/ztun.service" "$units/ztun.service.d"; do
+    if [[ -e $path || -L $path ]]; then old+=("$path"); fi
 done
-for link in ztun-menu flux-dnstt-menu flux-dnstt; do
-    case "$(readlink "$bin/$link" || :)" in
-        /opt/ztun/menu|/opt/flux-dnstt/menu) paths+=("$bin/$link") ;;
-    esac
-done
-if (( ${#old[@]} )) && [[ ! -e $etc/.migrated ]]; then
+if [[ -L $bin/ztun-menu ]]; then old+=("$bin/ztun-menu"); fi
+if (( ${#old[@]} )); then
     msg 'Migrando a instalação anterior.' 'Migrating the previous installation.' 'Migrando la instalación anterior.'
 fi
 backup=$(mktemp -d /var/backups/flux-protocol.XXXXXXXX 2>/dev/null || mktemp -d /var/flux-protocol.XXXXXXXX)
-printf '%s\n' "Backup · $backup"
+msg "Cópia de segurança · $backup" "Backup · $backup" "Copia de seguridad · $backup"
 existing=()
 for path in "${paths[@]}" "${old[@]}"; do
     if [[ -e $path || -L $path ]]; then existing+=("${path#/}"); fi
@@ -107,7 +105,7 @@ rollback() {
     done
     systemctl daemon-reload
     for svc in ztun flux-protocol flux-dnstt; do
-        if (( enabled[$svc] )); then systemctl enable "$svc.service"; fi
+        if (( enabled[$svc] )); then systemctl --quiet enable "$svc.service"; fi
         if (( active[$svc] )); then systemctl start "$svc.service"; fi
     done
     exit "$((rc == 0 ? 1 : rc))"
@@ -123,31 +121,36 @@ copy_first() {
         if [[ -f $source ]]; then install -m "$mode" "$source" "$dest"; return 0; fi
     done
 }
-if [[ ! -e $etc/.migrated ]]; then
+if (( ${#old[@]} )); then
     copy_first "$etc/ports.json" 600 /opt/ztun/ztun-ports.json /etc/ztun/ztun-ports.json /etc/ztun/ports.json /opt/ztun/ports.json
-    copy_first "$etc/dnstt.env" 600 /etc/flux-dnstt/config.env /opt/flux-dnstt/config.env
-    copy_first "$opt/dnstt-server.key" 600 /opt/flux-dnstt/{server,dnstt-server}.key /etc/flux-dnstt/server.key
-    copy_first "$opt/dnstt-server.pub" 644 /opt/flux-dnstt/{server,dnstt-server}.pub /etc/flux-dnstt/server.pub
     for file in cert.pem key.pem; do copy_first "$etc/$file" 600 "/etc/ztun/$file" "/opt/ztun/$file"; done
     for file in "$units/ztun.service.d/"*.conf; do
         [[ -f $file && ${file##*/} != 20-workers.conf ]] || continue
         dest="$units/flux-protocol.service.d/${file##*/}"
         if [[ ! -e $dest ]]; then
-            sed -e 's|/opt/ztun/ztun\([[:space:]]\|$\)|/opt/flux-protocol/flux-protocol\1|g' \
-                -e 's|/opt/ztun/ztun-ports.json|/etc/flux-protocol/ports.json|g' \
-                -e 's|/run/ztun/ztun.sock|/run/flux-protocol/core.sock|g' "$file" > "$dest"
+            install -m 0600 "$file" "$dest"
         fi
     done
     # Preserve additional command-line options such as --cert and --key.
     if [[ -f $units/ztun.service ]]; then
         args=$(sed -nE 's%^ExecStart=/opt/ztun/(ztun|xhttp)[[:space:]]+(.+)%\2%p' "$units/ztun.service")
         if [[ -n $args && ! -e $units/flux-protocol.service.d/10-options.conf ]]; then
-            args=${args//\/opt\/ztun\/ztun-ports.json/\/etc\/flux-protocol\/ports.json}
-            args=${args//\/run\/ztun\/ztun.sock/\/run\/flux-protocol\/core.sock}
             printf '[Service]\nExecStart=\nExecStart=%s/flux-protocol %s\n' "$opt" "$args" > "$units/flux-protocol.service.d/10-options.conf"
         fi
     fi
-    touch "$etc/.migrated"
+    # Earlier releases may already have imported overrides with old paths.
+    for file in "$units/flux-protocol.service.d/"*.conf; do
+        [[ -f $file && ! -L $file ]] || continue
+        sed -E -e 's#/opt/ztun/(ztun|xhttp)([[:space:]]|$)#/opt/flux-protocol/flux-protocol\2#g' \
+            -e 's#/(opt|etc)/ztun/(ztun-)?ports\.json#/etc/flux-protocol/ports.json#g' \
+            -e 's#/(opt|etc)/ztun/(cert|key)\.pem#/etc/flux-protocol/\2.pem#g' \
+            -e 's#/run/ztun/ztun\.sock#/run/flux-protocol/core.sock#g' "$file" > "$work/override"
+        if ! cmp -s "$file" "$work/override"; then cat "$work/override" > "$file"; fi
+        if grep -Eq '/(opt|etc|run)/ztun/' "$file"; then
+            msg "Revise os caminhos ztun em $file." "Review ztun paths in $file." "Revise las rutas de ztun en $file." >&2
+            false
+        fi
+    done
 fi
 if [[ ! -e $etc/cert.pem && ! -e $etc/key.pem ]]; then
     openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 825 -subj /CN=flux-protocol \
@@ -162,12 +165,19 @@ for name in flux-protocol flux-dnstt menu; do
     install -m 0755 "$work/$name-$arch" "$opt/.$name.new"
     mv -fT "$opt/.$name.new" "$opt/$name"
 done
-"$opt/menu" install-units
-for path in "${paths[@]}"; do
-    if [[ $path == "$bin/"* ]]; then ln -sfnT "$opt/menu" "$path"; fi
-done
+FLUX_LANGUAGE_FILE="$etc/menu-language" "$opt/menu" install-units
+ln -sfnT "$opt/menu" "$bin/flux"
 if (( active[ztun] )); then systemctl stop ztun.service; fi
-if (( enabled[ztun] )); then systemctl disable ztun.service; systemctl enable flux-protocol.service; fi
+if (( enabled[ztun] )); then systemctl --quiet disable ztun.service; systemctl --quiet enable flux-protocol.service; fi
+# Retire ztun only once the replacement is installed. Keep rollback possible
+# until all previously active services have restarted successfully.
+if (( ${#old[@]} )); then
+    for path in "${old[@]}"; do
+        paths+=("$path")
+        mv -T -- "$path" "$backup/legacy-${path//\//_}"
+    done
+    systemctl daemon-reload
+fi
 if (( active[ztun] || active[flux-protocol] )); then
     changed+=(flux-protocol)
     systemctl restart flux-protocol.service
@@ -177,4 +187,4 @@ if (( active[flux-dnstt] )); then
     systemctl restart flux-dnstt.service
 fi
 trap - ERR INT TERM
-msg 'Protocolo Flux instalado. Execute flux-protocol-menu.' 'Flux Protocol installed. Run flux-protocol-menu.' 'Protocolo Flux instalado. Ejecute flux-protocol-menu.'
+msg 'Protocolo Flux instalado. Execute flux.' 'Flux Protocol installed. Run flux.' 'Protocolo Flux instalado. Ejecute flux.'

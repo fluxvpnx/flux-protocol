@@ -14,9 +14,9 @@ Em um terminal **root** com systemd, Bash, curl, OpenSSL, tar, flock, awk, coreu
 curl -fsSL https://raw.githubusercontent.com/fluxvpnx/flux-protocol/refs/heads/main/install.sh | bash
 ```
 
-Escolha português, inglês ou espanhol. Sem terminal, use `FLUX_LANGUAGE=pt bash` após o pipe ou mantenha o idioma salvo. O instalador verifica os SHA-256, faz backup, importa portas, chaves e configurações anteriores e reinicia os serviços que estavam ativos. O serviço independente `slowdns.service` fica intacto. Proteja o diretório de backup impresso na instalação. Ele pode conter chaves privadas.
+Escolha português, inglês ou espanhol. Sem terminal, use `FLUX_LANGUAGE=pt bash` após o pipe ou mantenha o idioma salvo. O instalador verifica os SHA-256, salva uma cópia da instalação e reinicia os serviços Flux que estavam ativos. Se encontrar uma instalação do Ztun, migra as portas, os certificados e as configurações, e arquiva os arquivos antigos. O serviço independente `slowdns.service` fica intacto. Proteja o diretório de backup impresso na instalação. Ele pode conter chaves privadas.
 
-Abra `flux-protocol-menu` ou `flux-protocol`. O menu e os serviços precisam de DNS e HTTPS de saída para `api.ipify.org` e `protocol-auth.projectflux.com.br/authorize`.
+Execute `flux` para abrir o menu em qualquer idioma. Use `NO_COLOR=1 flux` para desativar as cores. O menu e os serviços precisam de DNS e HTTPS de saída para `api.ipify.org` e `protocol-auth.projectflux.com.br/authorize`.
 
 | Opção | Configuração |
 |---|---|
@@ -34,23 +34,23 @@ Para DNS público, delegue a zona do túnel a um servidor de nomes que aponte pa
 Ajuste as portas e substitua o domínio de exemplo antes de executar.
 
 ```bash
-flux-protocol-menu help
-flux-protocol-menu version
-flux-protocol-menu start
-flux-protocol-menu open-binary 8081 --no-dtunnel --ssh-proxy --status Flux --proxy-port 22
-flux-protocol-menu open-port 8080 http --no-dtunnel
-flux-protocol-menu open-port 8443 https --dtunnel --proxy-port 22
-flux-protocol-menu connections
-flux-protocol-menu status
-flux-protocol-menu close-port 8080
-flux-protocol-menu restart
-flux-protocol-menu stop
-flux-protocol-menu dnstt start --udp-port 53 --ssh-port 22 --domain ns.example.com
-flux-protocol-menu dnstt pubkey
-flux-protocol-menu dnstt status
-flux-protocol-menu dnstt logs
-flux-protocol-menu dnstt restart
-flux-protocol-menu dnstt stop
+flux help
+flux version
+flux start
+flux open-binary 8081 --no-dtunnel --ssh-proxy --status Flux --proxy-port 22
+flux open-port 8080 http --no-dtunnel
+flux open-port 8443 https --dtunnel --proxy-port 22
+flux connections
+flux status
+flux close-port 8080
+flux restart
+flux stop
+flux dnstt start --udp-port 53 --ssh-port 22 --domain ns.example.com
+flux dnstt pubkey
+flux dnstt status
+flux dnstt logs
+flux dnstt restart
+flux dnstt stop
 ```
 
 ### Serviços e arquivos
@@ -59,7 +59,7 @@ flux-protocol-menu dnstt stop
 |---|---|
 | flux-protocol.service | `/opt/flux-protocol/flux-protocol` |
 | flux-dnstt.service | `/opt/flux-protocol/flux-dnstt` |
-| Menu | `/opt/flux-protocol/menu` |
+| Menu | `/usr/local/bin/flux` → `/opt/flux-protocol/menu` |
 | Portas e configuração DNS | `/etc/flux-protocol/ports.json`, `/etc/flux-protocol/dnstt.env` |
 | Chave pública | `/opt/flux-protocol/dnstt-server.pub` |
 | Chave privada, nunca compartilhe | `/opt/flux-protocol/dnstt-server.key` |
@@ -76,9 +76,9 @@ Run as **root** on Linux with systemd, Bash, curl, OpenSSL, tar, flock, awk, cor
 curl -fsSL https://raw.githubusercontent.com/fluxvpnx/flux-protocol/refs/heads/main/install.sh | bash
 ```
 
-Select English, Portuguese or Spanish. For unattended setup, pipe to `FLUX_LANGUAGE=en bash`. The installer verifies SHA-256 checksums, backs up the existing installation, imports legacy ports, settings and keys, and restarts previously active services. It leaves the separate `slowdns.service` untouched. Protect the printed backup location because it may contain private keys.
+Select English, Portuguese or Spanish. For unattended setup, pipe to `FLUX_LANGUAGE=en bash`. The installer verifies SHA-256 checksums, backs up the existing installation and restarts previously active Flux services. If it finds Ztun, it migrates ports, certificates and settings and archives the old files. It leaves the separate `slowdns.service` untouched. Protect the printed backup location because it may contain private keys.
 
-Run `flux-protocol-menu` or `flux-protocol`. The menu and daemons require outbound DNS and HTTPS to `api.ipify.org` and `protocol-auth.projectflux.com.br/authorize`.
+Run `flux` to open the menu in any language. Use `NO_COLOR=1 flux` to turn off colors. The menu and daemons require outbound DNS and HTTPS to `api.ipify.org` and `protocol-auth.projectflux.com.br/authorize`.
 
 1. **Flux Binary** opens a TCP port with optional DTunnel BHTTP and SSH proxy support. The default HTTP status text is `Flux`. Local SSH defaults to 22.
 2. **Flux Xhttp** opens an HTTP or HTTPS port with optional DTunnel XHTTP. Local SSH defaults to 22.
