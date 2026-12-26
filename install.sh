@@ -46,11 +46,11 @@ flock -n 9 || fail 'Instalação em andamento.' 'Installation in progress.' 'Ins
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 --max-time 180 "$base/$1" -o "$work/$1"; }
+fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 --max-time 180 "$base/$1?v=$digest" -o "$work/$1"; }
 msg "Protocolo Flux · baixando e verificando $arch" "Flux Protocol · downloading and verifying $arch" "Protocolo Flux · descargando y verificando $arch"
-fetch SHA256SUMS.txt
 # The release build pins the exact six binary entries in their original order.
-digest='4f93751193221891b2dd58c187b0369ce4b275ed5d5d59bec8d78862617f7f25'
+digest='92451daa4f1e95ac4b335ed53ad0eaa5b41e48eb0a34ea2628a808ee5ba67ca4'
+fetch SHA256SUMS.txt
 [[ $(head -n 6 "$work/SHA256SUMS.txt" | sha256sum | cut -d' ' -f1) == "$digest" ]] ||
     fail 'Versões divergentes. Tente novamente.' 'Version mismatch. Please retry.' 'Versiones diferentes. Inténtelo de nuevo.'
 for name in flux-protocol flux-dnstt menu; do
