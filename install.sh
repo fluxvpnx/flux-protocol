@@ -48,7 +48,7 @@ trap 'rm -rf -- "$work"' EXIT
 fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 --max-time 180 "$base/$1?v=$digest" -o "$work/$1"; }
 msg "Protocolo Flux · baixando e verificando $arch" "Flux Protocol · downloading and verifying $arch" "Protocolo Flux · descargando y verificando $arch"
 # The release build pins the exact six binary entries in their original order.
-digest='5367ced3ff2716d094d13ebe4cc2275c1229ef6f3c9b4c30a5d01954ea53f207'
+digest='0ee9be2b1089f7aabbf7381780401edb695da750788d2b63c32590f52c0d0f4c'
 fetch SHA256SUMS.txt
 [[ $(head -n 6 "$work/SHA256SUMS.txt" | sha256sum | cut -d' ' -f1) == "$digest" ]] ||
     fail 'Versões divergentes. Tente novamente.' 'Version mismatch. Please retry.' 'Versiones diferentes. Inténtelo de nuevo.'
