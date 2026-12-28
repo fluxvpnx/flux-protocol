@@ -48,7 +48,7 @@ trap 'rm -rf -- "$work"' EXIT
 fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 --max-time 180 "$base/$1?v=$digest" -o "$work/$1"; }
 msg "Protocolo Flux · baixando e verificando $arch" "Flux Protocol · downloading and verifying $arch" "Protocolo Flux · descargando y verificando $arch"
 # The release build pins the exact six binary entries in their original order.
-digest='e457f692d6797ae26a7b8468d8b9bacfa461a70b120b53811553361384ff6f80'
+digest='1c70826f4a7362a347ffba08299565ebc39387f7a56893d07d5e459685643bc2'
 fetch SHA256SUMS.txt
 [[ $(head -n 6 "$work/SHA256SUMS.txt" | sha256sum | cut -d' ' -f1) == "$digest" ]] ||
     fail 'Versões divergentes. Tente novamente.' 'Version mismatch. Please retry.' 'Versiones diferentes. Inténtelo de nuevo.'
@@ -68,7 +68,7 @@ for svc in ztun flux-protocol flux-dnstt; do
     if systemctl is-enabled --quiet "$svc.service" 2>/dev/null; then enabled[$svc]=1; fi
 done
 paths=("$opt" "$etc" "$units/flux-protocol.service" "$units/flux-protocol.service.d"
-       "$units/flux-dnstt.service" "$bin/flux")
+       "$units/flux-dnstt.service" "$units/flux-dnstt.service.d" "$bin/flux")
 if [[ -e $bin/flux && ! -L $bin/flux ]]; then
     fail "$bin/flux já existe e não é um link." "$bin/flux already exists and is not a symlink." "$bin/flux ya existe y no es un enlace."
 fi
@@ -152,6 +152,16 @@ if (( ${#old[@]} )); then
         fi
     done
 fi
+# If upgrading from a standalone /opt/flux-dnstt installation, preserve its config and keys
+# under /etc/flux-protocol and /opt/flux-protocol without touching standalone helpers (e.g. udpgw).
+if [[ -f /etc/flux-dnstt/config.env && ! -e $etc/dnstt.env ]]; then
+    copy_first "$etc/dnstt.env" 600 /etc/flux-dnstt/config.env
+    copy_first "$opt/dnstt-server.key" 600 /opt/flux-dnstt/server.key
+    copy_first "$opt/dnstt-server.pub" 644 /opt/flux-dnstt/server.pub
+    if [[ -f $units/flux-dnstt.service.d/10-protecao.conf ]] && grep -q 'ProtectSystem=strict' "$units/flux-dnstt.service.d/10-protecao.conf"; then
+        rm -f "$units/flux-dnstt.service.d/10-protecao.conf"
+    fi
+fi
 if [[ ! -e $etc/cert.pem && ! -e $etc/key.pem ]]; then
     openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 825 -subj /CN=flux-protocol \
         -keyout "$etc/key.pem" -out "$etc/cert.pem" 2>"$work/openssl.log" || { cat "$work/openssl.log" >&2; false; }
@@ -167,6 +177,13 @@ for name in flux-protocol flux-dnstt menu; do
 done
 FLUX_LANGUAGE_FILE="$etc/menu-language" "$opt/menu" install-units
 ln -sfnT "$opt/menu" "$bin/flux"
+# Enable client+server TCP Fast Open (RFC 7413) for 1-RTT ZTUN Binary / BHTTP chunks (best-effort in containers).
+if [[ -w /proc/sys/net/ipv4/tcp_fastopen ]]; then
+    printf '3\n' > /proc/sys/net/ipv4/tcp_fastopen 2>/dev/null || :
+fi
+if [[ -d /etc/sysctl.d ]]; then
+    printf 'net.ipv4.tcp_fastopen = 3\n' > /etc/sysctl.d/99-flux-tfo.conf 2>/dev/null || :
+fi
 if (( active[ztun] )); then systemctl stop ztun.service; fi
 if (( enabled[ztun] )); then systemctl --quiet disable ztun.service; systemctl --quiet enable flux-protocol.service; fi
 # Retire ztun only once the replacement is installed. Keep rollback possible
