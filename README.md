@@ -22,7 +22,7 @@ Execute `flux` para abrir o menu em qualquer idioma. Use `NO_COLOR=1 flux` para 
 |---|---|
 | 1 · Flux Binary | Abra uma porta TCP. Ative DTunnel BHTTP ou proxy SSH se necessário. Os padrões são status HTTP `Flux` e SSH local 22. |
 | 2 · Flux Xhttp | Escolha HTTP ou HTTPS e, opcionalmente, DTunnel XHTTP. O SSH local usa a porta 22 por padrão. |
-| 3 · Flux Dnstt | Informe a porta UDP (53), o SSH local (22, para clientes legados e HC) e o domínio NS delegado. Enter aceita o padrão ou o domínio salvo. O modo novo (Flux DNSTT nativo zero-SSH) funciona apenas com o domínio NS e usuário/senha (sem chave pública); chaves já existentes em upgrades continuam válidas para clientes legados/HC. |
+| 3 · Flux Dnstt | Na instalação nova, um domínio NS exclusivo (`*.fdns.lat`) é configurado automaticamente sem precisar de conta Cloudflare nem chave pública; a tela principal exibe apenas `Porta` e `Domínio`. Para o modo tradicional, acesse `Dados Legacy` (`Porta SSH` e `DNS Key`). Em atualizações de instalações antigas, o domínio próprio e as chaves legadas existentes são preservados. |
 | 4–7 | Controle o Flux Core, veja as conexões ativas e as informações de instalação ou altere o idioma. |
 
 O Core usa contas locais do Linux. Libere somente as portas necessárias no firewall. Para DTunnel, verifique o dispositivo TUN, o encaminhamento IPv4 e o NAT. O instalador gera um certificado autoassinado local para HTTPS se não existir um par. Para usar um certificado confiável, instale `cert.pem` e `key.pem` em `/etc/flux-protocol` e reinicie o Core.
@@ -45,6 +45,8 @@ flux status
 flux close-port 8080
 flux restart
 flux stop
+flux dnstt provision
+flux dnstt deprovision
 flux dnstt start --udp-port 53 --ssh-port 22 --domain ns.example.com
 flux dnstt pubkey
 flux dnstt status
@@ -82,7 +84,7 @@ Run `flux` to open the menu in any language. Use `NO_COLOR=1 flux` to turn off c
 
 1. **Flux Binary** opens a TCP port with optional DTunnel BHTTP and SSH proxy support. The default HTTP status text is `Flux`. Local SSH defaults to 22.
 2. **Flux Xhttp** opens an HTTP or HTTPS port with optional DTunnel XHTTP. Local SSH defaults to 22.
-3. **Flux Dnstt** prompts for UDP port (53), local SSH port (22, for legacy and HC clients) and a delegated NS domain. Press Enter for defaults or the saved domain. The new native zero-SSH Flux Dnstt mode works with only the NS domain and Linux username/password (no static key required); existing keys on upgraded servers stay valid for legacy/HC clients.
+3. **Flux Dnstt** automatically provisions an exclusive `*.fdns.lat` NS domain on fresh installs (no manual DNS setup or public key needed); the main screen shows only `Port` and `Domain`, while `SSH port` and `DNS Key` stay in `Dados Legacy`. Upgrades of existing legacy servers preserve their custom domain and keys automatically.
 4. **Options 4–7** control Flux Core, display active connections and installation details, and select the language.
 
 See the [CLI examples](#exemplos-de-cli) and [file locations](#serviços-e-arquivos) above. Replace example domains and ports before use. For public DNS, delegate the tunnel zone to a nameserver pointing at the VPS and provide UDP 53. Custom ports require compatible clients or forwarding. Verify the local SSH port. Never share `dnstt-server.key`.

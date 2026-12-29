@@ -48,7 +48,7 @@ trap 'rm -rf -- "$work"' EXIT
 fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 --max-time 180 "$base/$1?v=$digest" -o "$work/$1"; }
 msg "Protocolo Flux · baixando e verificando $arch" "Flux Protocol · downloading and verifying $arch" "Protocolo Flux · descargando y verificando $arch"
 # The release build pins the exact six binary entries in their original order.
-digest='34c53f50d9796b3e1a72beb2c57acfd069f9f4fdf8aa8fde6c619cdc53d7d172'
+digest='e3f3931166da30302757bc37bca175a03d6683db674ba3adcfac5c38914e7e4a'
 fetch SHA256SUMS.txt
 [[ $(head -n 6 "$work/SHA256SUMS.txt" | sha256sum | cut -d' ' -f1) == "$digest" ]] ||
     fail 'Versões divergentes. Tente novamente.' 'Version mismatch. Please retry.' 'Versiones diferentes. Inténtelo de nuevo.'
@@ -202,6 +202,15 @@ fi
 if (( active[flux-dnstt] )); then
     changed+=(flux-dnstt)
     systemctl restart flux-dnstt.service
+fi
+# Automatic DNS provisioning for Flux DNSTT (preserves existing custom domains on legacy upgrades).
+dnstt_auto_ok=0
+if FLUX_LANGUAGE_FILE="$etc/menu-language" "$opt/menu" dnstt auto-setup; then
+    dnstt_auto_ok=1
+else
+    msg '! Aviso: não foi possível concluir a configuração automática do Flux Dnstt agora. Execute: flux dnstt provision' \
+        '! Warning: automatic Flux Dnstt DNS setup could not complete right now. Run: flux dnstt provision' \
+        '! Aviso: no se pudo completar la configuración automática de Flux Dnstt ahora. Ejecute: flux dnstt provision' >&2
 fi
 trap - ERR INT TERM
 msg 'Protocolo Flux instalado. Execute flux.' 'Flux Protocol installed. Run flux.' 'Protocolo Flux instalado. Ejecute flux.'
