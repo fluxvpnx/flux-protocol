@@ -16,13 +16,13 @@ curl -fsSL https://raw.githubusercontent.com/fluxvpnx/flux-protocol/refs/heads/m
 
 Escolha português, inglês ou espanhol. Sem terminal, use `FLUX_LANGUAGE=pt bash` após o pipe ou mantenha o idioma salvo. O instalador verifica os SHA-256, salva uma cópia da instalação e reinicia os serviços Flux que estavam ativos. Se encontrar uma instalação do Ztun, migra as portas, os certificados e as configurações, e arquiva os arquivos antigos. O serviço independente `slowdns.service` fica intacto. Proteja o diretório de backup impresso na instalação. Ele pode conter chaves privadas.
 
-Execute `flux` para abrir o menu em qualquer idioma. Use `NO_COLOR=1 flux` para desativar as cores. O menu e os serviços precisam de DNS e HTTPS de saída para `api.ipify.org` e `protocol-auth.projectflux.com.br/authorize`.
+Execute `flux` para abrir o menu em qualquer idioma. Use `NO_COLOR=1 flux` para desativar as cores. O provisionamento automático de domínio DNS usa saída HTTPS para `api.ipify.org`.
 
 | Opção | Configuração |
 |---|---|
 | 1 · Flux Binary | Abra uma porta TCP. Ative DTunnel BHTTP ou proxy SSH se necessário. Os padrões são status HTTP `Flux` e SSH local 22. |
 | 2 · Flux Xhttp | Escolha HTTP ou HTTPS e, opcionalmente, DTunnel XHTTP. O SSH local usa a porta 22 por padrão. |
-| 3 · Flux Dnstt | Na instalação nova, um domínio NS exclusivo (`*.fdns.lat`) é configurado automaticamente sem precisar de conta Cloudflare nem chave pública; o serviço fica parado até você escolher **Iniciar serviço**; a tela principal exibe apenas `Porta` e `Domínio`. Para o modo tradicional, acesse `Dados Legacy` (`Porta SSH` e `DNS Key`). Em atualizações de instalações antigas, o domínio próprio e as chaves legadas existentes são preservados. |
+| 3 · Flux Dnstt | Na instalação nova, um domínio NS exclusivo (`*.fdns.lat`) é configurado automaticamente sem precisar de conta Cloudflare nem chave pública; o serviço fica parado até você abrir uma ou mais portas em **Abrir porta** (escolhendo o protocolo `UDP`, `TCP`, `HTTP`, `DoH`, `DoH3`, `DoT` ou `DoQ` e a porta), podendo iniciar vários protocolos e portas simultaneamente e fechá-los individualmente em **Fechar porta**. A tela principal exibe `Domínio` e a tabela de portas abertas; para o modo tradicional, acesse `Dados Legacy` (`Porta SSH` e `DNS Key`). Em atualizações de instalações antigas, o domínio próprio, portas abertas e chaves legadas existentes são preservados. |
 | 4–7 | Controle o Flux Core, veja as conexões ativas e as informações de instalação ou altere o idioma. |
 
 O Core usa contas locais do Linux. Libere somente as portas necessárias no firewall. Para DTunnel, verifique o dispositivo TUN, o encaminhamento IPv4 e o NAT. O instalador gera um certificado autoassinado local para HTTPS se não existir um par. Para usar um certificado confiável, instale `cert.pem` e `key.pem` em `/etc/flux-protocol` e reinicie o Core.
@@ -47,7 +47,10 @@ flux restart
 flux stop
 flux dnstt provision
 flux dnstt deprovision
-flux dnstt start --udp-port 53 --ssh-port 22 --domain ns.example.com
+flux dnstt open-port 53 udp --domain ns.example.com
+flux dnstt open-port 443 doh
+flux dnstt open-port 853 dot
+flux dnstt close-port 853 dot
 flux dnstt pubkey
 flux dnstt status
 flux dnstt logs
@@ -80,11 +83,11 @@ curl -fsSL https://raw.githubusercontent.com/fluxvpnx/flux-protocol/refs/heads/m
 
 Select English, Portuguese or Spanish. For unattended setup, pipe to `FLUX_LANGUAGE=en bash`. The installer verifies SHA-256 checksums, backs up the existing installation and restarts previously active Flux services. If it finds Ztun, it migrates ports, certificates and settings and archives the old files. It leaves the separate `slowdns.service` untouched. Protect the printed backup location because it may contain private keys.
 
-Run `flux` to open the menu in any language. Use `NO_COLOR=1 flux` to turn off colors. The menu and daemons require outbound DNS and HTTPS to `api.ipify.org` and `protocol-auth.projectflux.com.br/authorize`.
+Run `flux` to open the menu in any language. Use `NO_COLOR=1 flux` to turn off colors. Automatic DNS domain provisioning uses outbound HTTPS to `api.ipify.org`.
 
 1. **Flux Binary** opens a TCP port with optional DTunnel BHTTP and SSH proxy support. The default HTTP status text is `Flux`. Local SSH defaults to 22.
 2. **Flux Xhttp** opens an HTTP or HTTPS port with optional DTunnel XHTTP. Local SSH defaults to 22.
-3. **Flux Dnstt** automatically provisions an exclusive `*.fdns.lat` NS domain on fresh installs (no manual DNS setup or public key needed) and stays stopped until you choose **Start service**; the main screen shows only `Port` and `Domain`, while `SSH port` and `DNS Key` stay in `Dados Legacy`. Upgrades of existing legacy servers preserve their custom domain and keys automatically.
+3. **Flux Dnstt** automatically provisions an exclusive `*.fdns.lat` NS domain on fresh installs (no manual DNS setup or public key needed) and stays stopped until you open one or more ports via **Open port** (picking `UDP`, `TCP`, `HTTP`, `DoH`, `DoH3`, `DoT` or `DoQ` and any port), allowing any combination of protocols and ports to run simultaneously and closing them individually via **Close port**. The main screen shows `Domain` and the open ports table, while `SSH port` and `DNS Key` stay in `Dados Legacy`. Upgrades of existing servers preserve their custom domain, open ports and keys automatically.
 4. **Options 4–7** control Flux Core, display active connections and installation details, and select the language.
 
 See the [CLI examples](#exemplos-de-cli) and [file locations](#serviços-e-arquivos) above. Replace example domains and ports before use. For public DNS, delegate the tunnel zone to a nameserver pointing at the VPS and provide UDP 53. Custom ports require compatible clients or forwarding. Verify the local SSH port. Never share `dnstt-server.key`.
